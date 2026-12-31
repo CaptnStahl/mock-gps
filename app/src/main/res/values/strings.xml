@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Mock GPS</string>
+
+    <string name="screen_description">Set a simulated GPS location. Enable this app as the mock location app in Developer Options first.</string>
+    <string name="label_latitude">Latitude</string>
+    <string name="label_longitude">Longitude</string>
+    <string name="placeholder_latitude">e.g. 52.5200</string>
+    <string name="placeholder_longitude">e.g. 13.4050</string>
+
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+
+    <string name="status_title">Status</string>
+    <string name="status_idle">Idle. Enter coordinates and press Start.</string>
+    <string name="status_running">Mock location active: %1$.5f, %2$.5f</string>
+    <string name="status_stopped">Mock location stopped.</string>
+    <string name="status_indicator_running">Running (foreground service)</string>
+    <string name="status_indicator_stopped">Not running</string>
+
+    <string name="error_invalid_latitude">Enter a valid latitude (-90 to 90).</string>
+    <string name="error_invalid_longitude">Enter a valid longitude (-180 to 180).</string>
+    <string name="permission_denied">Location/notification permission denied. The mock location service needs these permissions to run.</string>
+
+    <string name="developer_options_hint">Tip: Developer options → Select mock location app → Mock GPS. Then press Start.</string>
+
+    <string name="notification_channel_name">Mock location</string>
+    <string name="notification_channel_description">Shows while a mock GPS location is active.</string>
+    <string name="notification_title">Mock GPS active</string>
+    <string name="notification_text">Simulating location: %1$.5f, %2$.5f</string>
+</resources>
