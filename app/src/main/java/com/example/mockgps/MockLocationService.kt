@@ -30,11 +30,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Foreground service that keeps a mock GPS location (or a street route) alive
- * while the app is in the background or the display is off.
+ * Foreground service that drives a fixed mock location or a street route while
+ * the app is in the background or the display is off.
  *
- * The active simulation is persisted in [RouteStorage] so the route can be
- * replayed without passing large payloads through intents.
+ * Simulation state is persisted via [RouteStorage] so pause/resume and system
+ * restarts keep their progress without passing large payloads through intents.
  */
 class MockLocationService : Service() {
 
@@ -42,17 +42,18 @@ class MockLocationService : Service() {
     private var simulationJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var locationManager: LocationManager? = null
-    private var stopReceiver: BroadcastReceiver? = null
+    private var commandReceiver: BroadcastReceiver? = null
 
     private val providerName: String = LocationManager.GPS_PROVIDER
     private var simulation: RouteStorage.StoredSimulation? = null
     private var lastNotificationUpdate = 0L
+    private var lastPersistUpdate = 0L
 
     override fun onCreate() {
         super.onCreate()
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         createNotificationChannel()
-        registerStopReceiver()
+        registerCommandReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,7 +63,7 @@ class MockLocationService : Service() {
             return START_NOT_STICKY
         }
 
-        // A system restart delivers a null intent: fall back to the persisted simulation.
+        // System restart delivers a null intent: fall back to the persisted simulation.
         val active = intent?.let { readSimulationFromIntent(it) } ?: RouteStorage.load(this)
 
         if (active == null) {
@@ -73,7 +74,7 @@ class MockLocationService : Service() {
 
         simulation = active
         startForegroundSafely(buildNotification(active, progressPercent = 0f, arrived = false))
-        acquireWakeLock()
+        if (!active.paused) acquireWakeLock()
         startSimulation(active)
 
         return START_STICKY
@@ -100,19 +101,26 @@ class MockLocationService : Service() {
             return
         }
 
-        val route = active.route?.takeIf { !it.isEmpty && it.distanceMeters > 0.0 }
+        val baseRoute = active.route?.takeIf { !it.isEmpty && it.distanceMeters > 0.0 }
+        var activeRoute = baseRoute
+        var returnLeg = false
+        var travelledMeters = active.travelledMeters.coerceIn(0.0, baseRoute?.distanceMeters ?: 0.0)
         val startPoint = active.startPoint
         val speedMps = active.speedKmh / 3.6
 
         publishLocation(
             latitude = startPoint.latitude,
             longitude = startPoint.longitude,
-            bearing = route?.bearingAt(0.0) ?: 0f,
-            speedMps = if (route == null) 0.0 else speedMps
+            bearing = activeRoute?.bearingAt(travelledMeters) ?: 0f,
+            speedMps = if (activeRoute == null || active.paused) 0.0 else speedMps
+        )
+        broadcastProgress(
+            progressPercent = progressPercent(travelledMeters, activeRoute),
+            arrived = false,
+            remainingMeters = remainingMeters(travelledMeters, activeRoute)
         )
 
         simulationJob = serviceScope.launch {
-            var travelledMeters = 0.0
             var lastTick = SystemClock.elapsedRealtime()
 
             while (isActive) {
@@ -122,22 +130,106 @@ class MockLocationService : Service() {
                 val deltaSeconds = (now - lastTick) / 1000.0
                 lastTick = now
 
-                if (route == null) {
-                    // Fixed location mode: keep publishing the same point.
+                val current = simulation ?: break
+                val route = activeRoute
+
+                if (current.paused) {
+                    // Keep the mock location present but frozen while paused.
+                    val frozen = route?.pointAt(travelledMeters)
                     publishLocation(
-                        latitude = startPoint.latitude,
-                        longitude = startPoint.longitude,
-                        bearing = 0f,
+                        latitude = frozen?.latitude ?: current.startPoint.latitude,
+                        longitude = frozen?.longitude ?: current.startPoint.longitude,
+                        bearing = route?.bearingAt(travelledMeters) ?: 0f,
                         speedMps = 0.0
                     )
-                    broadcastProgress(progressPercent = 0f, arrived = false)
-                    updateNotification(progressPercent = 0f, arrived = false)
+                    broadcastProgress(
+                        progressPercent = progressPercent(travelledMeters, route),
+                        arrived = false,
+                        remainingMeters = remainingMeters(travelledMeters, route),
+                        paused = true
+                    )
+                    updateNotification(
+                        progressPercent = progressPercent(travelledMeters, route),
+                        arrived = false,
+                        remainingMeters = remainingMeters(travelledMeters, route)
+                    )
                     continue
                 }
 
-                travelledMeters += speedMps * deltaSeconds
+                if (route == null) {
+                    // Single point mode: keep publishing the same location.
+                    publishLocation(
+                        latitude = current.startPoint.latitude,
+                        longitude = current.startPoint.longitude,
+                        bearing = 0f,
+                        speedMps = 0.0
+                    )
+                    broadcastProgress(progressPercent = 0f, arrived = false, remainingMeters = null)
+                    updateNotification(progressPercent = 0f, arrived = false, remainingMeters = null)
+                    continue
+                }
+
+                val currentSpeedMps = current.speedKmh / 3.6
+                travelledMeters += currentSpeedMps * deltaSeconds
 
                 if (travelledMeters >= route.distanceMeters) {
+                    val canReverse = current.repeatMode == RepeatMode.ROUND_TRIP && !returnLeg && baseRoute != null
+                    val canLoop = current.repeatMode == RepeatMode.LOOP && baseRoute != null
+
+                    if (canReverse) {
+                        activeRoute = baseRoute.reversed()
+                        returnLeg = true
+                        travelledMeters = 0.0
+                        val beginning = activeRoute.pointAt(0.0)
+                        if (beginning != null) {
+                            publishLocation(
+                                latitude = beginning.latitude,
+                                longitude = beginning.longitude,
+                                bearing = activeRoute.bearingAt(0.0),
+                                speedMps = currentSpeedMps.toFloat()
+                            )
+                        }
+                        persistProgress(0.0)
+                        broadcastProgress(
+                            progressPercent = 0f,
+                            arrived = false,
+                            remainingMeters = activeRoute.distanceMeters
+                        )
+                        updateNotification(
+                            progressPercent = 0f,
+                            arrived = false,
+                            remainingMeters = activeRoute.distanceMeters
+                        )
+                        continue
+                    }
+
+                    if (canLoop) {
+                        activeRoute = baseRoute
+                        returnLeg = false
+                        travelledMeters = 0.0
+                        val beginning = activeRoute.pointAt(0.0)
+                        if (beginning != null) {
+                            publishLocation(
+                                latitude = beginning.latitude,
+                                longitude = beginning.longitude,
+                                bearing = activeRoute.bearingAt(0.0),
+                                speedMps = currentSpeedMps.toFloat()
+                            )
+                        }
+                        persistProgress(0.0)
+                        broadcastProgress(
+                            progressPercent = 0f,
+                            arrived = false,
+                            remainingMeters = activeRoute.distanceMeters
+                        )
+                        updateNotification(
+                            progressPercent = 0f,
+                            arrived = false,
+                            remainingMeters = activeRoute.distanceMeters
+                        )
+                        continue
+                    }
+
                     val endPoint = route.pointAt(route.distanceMeters)
                     if (endPoint != null) {
                         publishLocation(
@@ -147,8 +239,8 @@ class MockLocationService : Service() {
                             speedMps = 0.0
                         )
                     }
-                    broadcastProgress(progressPercent = 100f, arrived = true)
-                    updateNotification(progressPercent = 100f, arrived = true)
+                    broadcastProgress(progressPercent = 100f, arrived = true, remainingMeters = 0.0)
+                    updateNotification(progressPercent = 100f, arrived = true, remainingMeters = 0.0)
                     finishAtDestination()
                     break
                 }
@@ -159,13 +251,15 @@ class MockLocationService : Service() {
                         latitude = point.latitude,
                         longitude = point.longitude,
                         bearing = route.bearingAt(travelledMeters),
-                        speedMps = speedMps
+                        speedMps = currentSpeedMps.toFloat()
                     )
                 }
 
-                val progress = ((travelledMeters / route.distanceMeters) * 100f).toFloat()
-                broadcastProgress(progressPercent = progress, arrived = false)
-                updateNotification(progressPercent = progress, arrived = false)
+                val progress = progressPercent(travelledMeters, route)
+                val remaining = remainingMeters(travelledMeters, route)
+                broadcastProgress(progressPercent = progress, arrived = false, remainingMeters = remaining)
+                updateNotification(progressPercent = progress, arrived = false, remainingMeters = remaining)
+                persistProgress(travelledMeters)
             }
         }
     }
@@ -173,6 +267,15 @@ class MockLocationService : Service() {
     private fun stopSimulationJob() {
         simulationJob?.cancel()
         simulationJob = null
+    }
+
+    private fun persistProgress(travelled: Double) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPersistUpdate < PERSIST_INTERVAL_MS) return
+        lastPersistUpdate = now
+        simulation?.let { copy ->
+            RouteStorage.save(this, copy.copy(travelledMeters = travelled))
+        }
     }
 
     private fun finishAtDestination() {
@@ -189,8 +292,95 @@ class MockLocationService : Service() {
         disableTestProvider()
         releaseWakeLock()
         simulation = null
-        unregisterStopReceiver()
+        unregisterCommandReceiver()
         RouteStorage.clear(this)
+    }
+
+    private fun progressPercent(travelled: Double, route: Route?): Float {
+        if (route == null || route.distanceMeters <= 0.0) return 0f
+        return ((travelled / route.distanceMeters) * 100f).toFloat().coerceIn(0f, 100f)
+    }
+
+    private fun remainingMeters(travelled: Double, route: Route?): Double? {
+        if (route == null) return null
+        return (route.distanceMeters - travelled).coerceAtLeast(0.0)
+    }
+
+    // endregion
+
+    // region Command receiver (notification + UI)
+
+    private fun registerCommandReceiver() {
+        if (commandReceiver != null) return
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    ACTION_STOP -> {
+                        shutdown()
+                        stopSelf()
+                    }
+
+                    ACTION_PAUSE -> setPaused(true)
+                    ACTION_RESUME -> setPaused(false)
+
+                    ACTION_SET_SPEED -> {
+                        val speed = intent.getFloatExtra(EXTRA_SPEED_KMH, Float.NaN)
+                        if (!speed.isNaN()) setSpeed(speed)
+                    }
+                }
+            }
+        }
+        commandReceiver = receiver
+
+        val filter = IntentFilter().apply {
+            addAction(ACTION_STOP)
+            addAction(ACTION_PAUSE)
+            addAction(ACTION_RESUME)
+            addAction(ACTION_SET_SPEED)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    private fun unregisterCommandReceiver() {
+        commandReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+        }
+        commandReceiver = null
+    }
+
+    private fun setPaused(paused: Boolean) {
+        val current = simulation ?: return
+        val updated = current.copy(paused = paused)
+        simulation = updated
+        RouteStorage.save(this, updated)
+        if (paused) {
+            releaseWakeLock()
+        } else {
+            acquireWakeLock()
+        }
+        val route = updated.route?.takeIf { !it.isEmpty }
+        val progress = progressPercent(updated.travelledMeters, route)
+        val remaining = remainingMeters(updated.travelledMeters, route)
+        broadcastProgress(progress, arrived = false, remainingMeters = remaining, paused = paused)
+        updateNotification(progress, arrived = false, remainingMeters = remaining)
+    }
+
+    private fun setSpeed(speedKmh: Float) {
+        val current = simulation ?: return
+        val updated = current.copy(speedKmh = speedKmh.coerceIn(5f, 120f))
+        simulation = updated
+        RouteStorage.save(this, updated)
+        val route = updated.route?.takeIf { !it.isEmpty }
+        val progress = progressPercent(updated.travelledMeters, route)
+        val remaining = remainingMeters(updated.travelledMeters, route)
+        broadcastProgress(progress, arrived = false, remainingMeters = remaining, paused = updated.paused)
+        updateNotification(progress, arrived = false, remainingMeters = remaining)
     }
 
     // endregion
@@ -203,18 +393,19 @@ class MockLocationService : Service() {
             runCatching { manager.removeTestProvider(providerName) }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                manager.addTestProvider(
-                    providerName,
-                    false,
-                    false,
-                    false,
-                    false,
-                    true,
-                    true,
-                    true,
-                    ProviderProperties.POWER_USAGE_LOW,
-                    ProviderProperties.ACCURACY_FINE
-                )
+                val properties = ProviderProperties.Builder()
+                    .setHasNetworkRequirement(false)
+                    .setHasSatelliteRequirement(false)
+                    .setHasCellRequirement(false)
+                    .setHasMonetaryCost(false)
+                    .setHasAltitudeSupport(true)
+                    .setHasSpeedSupport(true)
+                    .setHasBearingSupport(true)
+                    .setPowerUsage(ProviderProperties.POWER_USAGE_LOW)
+                    .setAccuracy(ProviderProperties.ACCURACY_FINE)
+                    .build()
+                @Suppress("MissingPermission")
+                manager.addTestProvider(providerName, properties)
             } else {
                 @Suppress("DEPRECATION")
                 manager.addTestProvider(
@@ -289,10 +480,9 @@ class MockLocationService : Service() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "MockGPS::SimulationWakeLock"
+            "RouteSim::SimulationWakeLock"
         ).apply {
             setReferenceCounted(false)
-            // Safety timeout so the lock can never be held forever.
             acquire(WAKE_LOCK_TIMEOUT_MS)
         }
     }
@@ -302,37 +492,6 @@ class MockLocationService : Service() {
             runCatching { if (lock.isHeld) lock.release() }
         }
         wakeLock = null
-    }
-
-    // endregion
-
-    // region Stop receiver (notification + UI)
-
-    private fun registerStopReceiver() {
-        if (stopReceiver != null) return
-
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                shutdown()
-                stopSelf()
-            }
-        }
-        stopReceiver = receiver
-
-        val filter = IntentFilter(ACTION_STOP)
-        ContextCompat.registerReceiver(
-            this,
-            receiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-    }
-
-    private fun unregisterStopReceiver() {
-        stopReceiver?.let { receiver ->
-            runCatching { unregisterReceiver(receiver) }
-        }
-        stopReceiver = null
     }
 
     // endregion
@@ -355,7 +514,11 @@ class MockLocationService : Service() {
         }
     }
 
-    private fun updateNotification(progressPercent: Float, arrived: Boolean) {
+    private fun updateNotification(
+        progressPercent: Float,
+        arrived: Boolean,
+        remainingMeters: Double?
+    ) {
         val now = SystemClock.elapsedRealtime()
         if (!arrived && now - lastNotificationUpdate < NOTIFICATION_UPDATE_INTERVAL_MS) {
             return
@@ -363,34 +526,39 @@ class MockLocationService : Service() {
         lastNotificationUpdate = now
 
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification(simulation, progressPercent, arrived))
+        manager.notify(NOTIFICATION_ID, buildNotification(simulation, progressPercent, arrived, remainingMeters))
     }
 
     private fun buildNotification(
         active: RouteStorage.StoredSimulation?,
         progressPercent: Float,
-        arrived: Boolean
+        arrived: Boolean,
+        remainingMeters: Double? = null
     ): Notification {
         val context = LocaleManager.localizedContext(this)
         val hasRoute = active?.route != null && active.route?.isEmpty == false
+        val paused = active?.paused == true
 
-        val title = if (hasRoute) {
-            context.getString(R.string.notification_title_route)
-        } else {
-            context.getString(R.string.notification_title_fixed)
+        val title = when {
+            paused -> context.getString(R.string.notification_title_paused)
+            hasRoute -> context.getString(R.string.notification_title_route)
+            else -> context.getString(R.string.notification_title_fixed)
         }
 
-        val remainingKilometers = active?.route?.let { route ->
-            (route.distanceMeters * (1f - progressPercent / 100f)) / 1000.0
-        } ?: 0.0
+        val remainingKilometers = (remainingMeters ?: active?.route?.let { route ->
+            route.distanceMeters * (1f - progressPercent / 100f)
+        } ?: 0.0) / 1000.0
+        val etaMinutes = (remainingKilometers * 1000.0) / ((active?.speedKmh ?: 50f) / 3.6) / 60.0
 
         val text = when {
             arrived -> context.getString(R.string.notification_text_arrived)
+            paused -> context.getString(R.string.notification_text_paused, progressPercent)
             hasRoute && active != null -> context.getString(
                 R.string.notification_text_route,
                 active.speedKmh,
                 progressPercent,
-                remainingKilometers
+                remainingKilometers,
+                etaMinutes
             )
             active != null -> context.getString(
                 R.string.notification_text_fixed,
@@ -409,21 +577,33 @@ class MockLocationService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val stopIntent = PendingIntent.getBroadcast(
-            this,
-            1,
-            Intent(ACTION_STOP).setPackage(packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        fun commandPendingIntent(requestCode: Int, action: String): PendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                requestCode,
+                Intent(action).setPackage(packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+        val pauseResumeIntent = commandPendingIntent(
+            2,
+            if (paused) ACTION_RESUME else ACTION_PAUSE
         )
+        val stopIntent = commandPendingIntent(1, ACTION_STOP)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentIntent)
+            .addAction(
+                if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
+                context.getString(if (paused) R.string.action_resume_short else R.string.action_pause_short),
+                pauseResumeIntent
+            )
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 context.getString(R.string.action_stop_short),
@@ -454,17 +634,22 @@ class MockLocationService : Service() {
 
     // region Progress broadcast
 
-    private fun broadcastProgress(progressPercent: Float, arrived: Boolean) {
+    private fun broadcastProgress(
+        progressPercent: Float,
+        arrived: Boolean,
+        remainingMeters: Double?,
+        paused: Boolean = simulation?.paused == true
+    ) {
         val active = simulation ?: return
-        val route = active.route
-
         val intent = Intent(ACTION_PROGRESS_UPDATE).setPackage(packageName).apply {
             putExtra(EXTRA_PROGRESS_PERCENT, progressPercent)
             putExtra(EXTRA_ARRIVED, arrived)
+            putExtra(EXTRA_PAUSED, paused)
             putExtra(EXTRA_SPEED_KMH, active.speedKmh)
-            if (route != null) {
-                putExtra(EXTRA_TOTAL_DISTANCE_METERS, route.distanceMeters)
-                putExtra(EXTRA_REMAINING_METERS, route.distanceMeters * (1f - progressPercent / 100f))
+            if (remainingMeters != null) {
+                putExtra(EXTRA_REMAINING_METERS, remainingMeters)
+                val etaSeconds = (remainingMeters / (active.speedKmh / 3.6)).toLong()
+                putExtra(EXTRA_ETA_SECONDS, etaSeconds)
             }
         }
         sendBroadcast(intent)
@@ -474,11 +659,6 @@ class MockLocationService : Service() {
 
     // region Intent helpers
 
-    /**
-     * Reads the small simulation parameters from the intent. The (potentially large)
-     * route geometry is read from [RouteStorage] instead of intent extras to stay
-     * far below the binder transaction limit.
-     */
     private fun readSimulationFromIntent(intent: Intent): RouteStorage.StoredSimulation? {
         val startLatitude = intent.getDoubleExtra(EXTRA_START_LATITUDE, Double.NaN)
         val startLongitude = intent.getDoubleExtra(EXTRA_START_LONGITUDE, Double.NaN)
@@ -501,7 +681,11 @@ class MockLocationService : Service() {
             startPoint = startPoint,
             endPoint = endPoint,
             speedKmh = speedKmh,
-            route = persisted?.route
+            route = persisted?.route,
+            mode = persisted?.mode ?: if (endPoint != null) AppMode.ROUTE else AppMode.SINGLE,
+            repeatMode = persisted?.repeatMode ?: RepeatMode.NONE,
+            travelledMeters = persisted?.travelledMeters ?: 0.0,
+            paused = persisted?.paused ?: false
         )
     }
 
@@ -513,6 +697,7 @@ class MockLocationService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val UPDATE_INTERVAL_MS = 1000L
         private const val NOTIFICATION_UPDATE_INTERVAL_MS = 2000L
+        private const val PERSIST_INTERVAL_MS = 5000L
         private const val WAKE_LOCK_TIMEOUT_MS = 12 * 60 * 60 * 1000L // 12 h safety timeout
         private const val DEFAULT_SPEED_KMH = 50f
 
@@ -528,6 +713,9 @@ class MockLocationService : Service() {
 
         const val ACTION_START = "com.example.mockgps.action.START"
         const val ACTION_STOP = "com.example.mockgps.action.STOP"
+        const val ACTION_PAUSE = "com.example.mockgps.action.PAUSE"
+        const val ACTION_RESUME = "com.example.mockgps.action.RESUME"
+        const val ACTION_SET_SPEED = "com.example.mockgps.action.SET_SPEED"
         const val ACTION_PROGRESS_UPDATE = "com.example.mockgps.ACTION_PROGRESS_UPDATE"
         const val ACTION_MOCK_LOCATION_ERROR = "com.example.mockgps.ACTION_MOCK_LOCATION_ERROR"
 
@@ -539,12 +727,14 @@ class MockLocationService : Service() {
 
         const val EXTRA_PROGRESS_PERCENT = "extra_progress_percent"
         const val EXTRA_ARRIVED = "extra_arrived"
+        const val EXTRA_PAUSED = "extra_paused"
         const val EXTRA_TOTAL_DISTANCE_METERS = "extra_total_distance_meters"
         const val EXTRA_REMAINING_METERS = "extra_remaining_meters"
+        const val EXTRA_ETA_SECONDS = "extra_eta_seconds"
 
         /** Persists the simulation first, then starts the foreground service. */
         fun start(context: Context, simulationData: RouteStorage.StoredSimulation) {
-            RouteStorage.save(context, simulationData)
+            RouteStorage.save(context, simulationData.copy(travelledMeters = 0.0, paused = false))
 
             val intent = Intent(context, MockLocationService::class.java).apply {
                 action = ACTION_START
@@ -564,11 +754,14 @@ class MockLocationService : Service() {
             }
         }
 
-        /** Stops the simulation via an in-app broadcast (works while the app is in background). */
-        fun stop(context: Context) {
-            val intent = Intent(ACTION_STOP).setPackage(context.packageName)
+        /** Sends pause/resume/stop/speed commands without launching a background service. */
+        fun sendCommand(context: Context, action: String, speedKmh: Float? = null) {
+            val intent = Intent(action).setPackage(context.packageName)
+            if (speedKmh != null) intent.putExtra(EXTRA_SPEED_KMH, speedKmh)
             context.sendBroadcast(intent)
-            RouteStorage.clear(context)
         }
+
+        /** Stops the simulation via an in-app broadcast (works while the app is in background). */
+        fun stop(context: Context) = sendCommand(context, ACTION_STOP)
     }
 }

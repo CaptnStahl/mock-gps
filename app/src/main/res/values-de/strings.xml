@@ -1,84 +1,158 @@
 <resources>
-    <string name="app_name">Mock GPS</string>
+    <string name="app_name">Route Sim</string>
 
-    <!-- Status bar / header -->
+    <!-- Statusleiste / Kopfzeile -->
     <string name="status_badge_active">Aktiv</string>
+    <string name="status_badge_paused">Pausiert</string>
     <string name="status_badge_ready">Bereit</string>
     <string name="status_running_detail">Simulation läuft: %1$s</string>
     <string name="status_idle_detail">Keine Simulation aktiv</string>
-    <string name="header_toggle_options">Koordinaten- und Akku-Optionen ein-/ausblenden</string>
+    <string name="header_toggle_options">Einstellungen öffnen</string>
     <string name="language_switch">Sprache wechseln</string>
+    <string name="language_system">System</string>
+    <string name="language_de">Deutsch</string>
+    <string name="language_en">English</string>
 
-    <!-- Map -->
-    <string name="map_mode_set_a">Punkt A setzen</string>
-    <string name="map_mode_set_b">Punkt B setzen</string>
-    <string name="map_hint_tap_a">Tippe auf die Karte, um Punkt A zu setzen</string>
-    <string name="map_hint_tap_b">Tippe auf die Karte, um Punkt B zu setzen</string>
+    <!-- Modi -->
+    <string name="mode_single">Einzelpunkt</string>
+    <string name="mode_route">Route A → B</string>
+    <string name="mode_switch">Modus wechseln</string>
+    <string name="info_single_title">Einzelpunkt-Modus</string>
+    <string name="info_single_body">Tippe irgendwo auf die Karte, um einen einzelnen Mock-Standort zu setzen oder zu verschieben. Er bleibt stabil dort, bis du ihn änderst oder die Simulation stoppst. Ideal zum Testen eines einzelnen Standorts.</string>
+    <string name="info_route_title">Routen-Modus (A → B)</string>
+    <string name="info_route_body">Lege Startpunkt A und Zielpunkt B auf der Karte fest. Eine Straßenroute wird kostenlos über OSRM berechnet und mit der gewählten Geschwindigkeit entlang der Straßen abgefahren. Du kannst pausieren, fortsetzen, wiederholen oder zurückfahren.</string>
+    <string name="info_understood">Verstanden</string>
+    <string name="info_dont_show_again">Nicht mehr anzeigen</string>
+    <string name="info_reset">Hinweise zurücksetzen</string>
+    <string name="info_reset_done">Modus-Hinweise werden wieder angezeigt</string>
+
+    <!-- Karte -->
+    <string name="map_loading">Karte wird geladen…</string>
+    <string name="map_error">Karte konnte nicht geladen werden. Prüfe deine Internetverbindung.</string>
+    <string name="map_retry">Erneut versuchen</string>
+    <string name="my_location">Mein echter Standort</string>
+    <string name="my_location_unavailable">Echter Standort noch nicht verfügbar</string>
+    <string name="map_hint_single">Tippe auf die Karte, um den Mock-Standort zu setzen</string>
+    <string name="map_hint_tap_a">Tippe auf die Karte, um Startpunkt A zu setzen</string>
+    <string name="map_hint_tap_b">Tippe auf die Karte, um Zielpunkt B zu setzen</string>
+    <string name="map_point_single_set">Standort: %1$.5f, %2$.5f</string>
     <string name="map_point_a_set">A: %1$.5f, %2$.5f</string>
     <string name="map_point_b_set">B: %1$.5f, %2$.5f</string>
     <string name="map_point_unset">nicht gesetzt</string>
     <string name="map_route_distance">Route: %1$.1f km</string>
     <string name="map_route_loading">Straßenroute wird geladen…</string>
-    <string name="map_route_error">Route konnte nicht geladen werden. Prüfe die Internetverbindung.</string>
+    <string name="map_route_error">Route konnte nicht berechnet werden. Prüfe die Verbindung oder wähle andere Punkte.</string>
     <string name="map_route_fallback">Direkte Linie wird verwendet (keine Straßenroute verfügbar).</string>
+    <string name="copy_coordinates">Koordinaten kopieren</string>
+    <string name="coordinates_copied">Koordinaten in die Zwischenablage kopiert</string>
 
-    <!-- Points -->
+    <!-- Punkte -->
+    <string name="point_single">Mock-Standort</string>
     <string name="point_a">Punkt A</string>
     <string name="point_b">Punkt B</string>
     <string name="point_a_description">Startpunkt / fester Standort</string>
     <string name="point_b_description">Zielpunkt (optional)</string>
     <string name="clear_points">Punkte löschen</string>
 
-    <!-- Manual coordinates -->
+    <!-- Manuelle Koordinaten -->
     <string name="manual_coordinates">Manuelle Koordinaten</string>
     <string name="label_latitude">Breitengrad</string>
     <string name="label_longitude">Längengrad</string>
+    <string name="apply_to_single">Auf Standort anwenden</string>
     <string name="apply_to_a">Auf A anwenden</string>
     <string name="apply_to_b">Auf B anwenden</string>
     <string name="error_invalid_latitude">Gültigen Breitengrad eingeben (-90 bis 90).</string>
     <string name="error_invalid_longitude">Gültigen Längengrad eingeben (-180 bis 180).</string>
 
-    <!-- Speed -->
+    <!-- Suche -->
+    <string name="search_hint">Ort oder Adresse suchen…</string>
+    <string name="search_clear">Suche löschen</string>
+    <string name="search_close">Suche schließen</string>
+    <string name="search_searching">Suche läuft…</string>
+    <string name="search_no_results">Keine Orte für diese Suche gefunden.</string>
+    <string name="search_error">Suche fehlgeschlagen. Prüfe deine Internetverbindung.</string>
+    <string name="search_save_favorite">Als Favorit speichern</string>
+
+    <!-- Favoriten & Verlauf -->
+    <string name="tab_favorites">Favoriten</string>
+    <string name="tab_history">Zuletzt</string>
+    <string name="favorites_empty">Noch keine Favoriten. Suche einen Ort und tippe auf den Stern.</string>
+    <string name="history_empty">Noch keine zuletzt genutzten Standorte.</string>
+    <string name="favorite_name_hint">Name für diesen Favoriten</string>
+    <string name="favorite_save">Speichern</string>
+    <string name="favorite_saved">Als Favorit gespeichert</string>
+    <string name="favorite_remove">Favorit entfernen</string>
+    <string name="history_clear">Verlauf löschen</string>
+    <string name="history_point">%1$.4f, %2$.4f</string>
+    <string name="history_route">Route %1$.4f, %2$.4f → %3$.4f, %4$.4f</string>
+    <string name="history_load_error">Dieser Eintrag hat keine gültigen Koordinaten.</string>
+
+    <!-- Geschwindigkeit -->
     <string name="speed_label">Geschwindigkeit</string>
     <string name="speed_value">%1$.0f km/h</string>
     <string name="speed_range">5–120 km/h</string>
+    <string name="speed_walk">Gehen · 5</string>
+    <string name="speed_bike">Rad · 18</string>
+    <string name="speed_car">Auto · 50</string>
+    <string name="speed_live_hint">Tempo während der Fahrt live änderbar</string>
 
-    <!-- Progress -->
+    <!-- Fortschritt & Fahrtsteuerung -->
     <string name="progress_label">Fortschritt</string>
     <string name="progress_value">%1$.0f%%</string>
     <string name="progress_remaining">Noch %1$.1f km</string>
+    <string name="progress_eta">≈ %1$.0f Min.</string>
     <string name="progress_distance_total">Insgesamt %1$.1f km</string>
-    <string name="progress_arrived">Zielpunkt B erreicht</string>
-
-    <!-- Start / Stop -->
+    <string name="progress_arrived">Ziel erreicht</string>
     <string name="action_start">Start</string>
     <string name="action_stop">Stopp</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Fortsetzen</string>
     <string name="action_start_route">Route starten</string>
     <string name="action_start_fixed">Standort simulieren</string>
+    <string name="repeat_none">Einmal</string>
+    <string name="repeat_loop">Wiederholen</string>
+    <string name="repeat_round_trip">Hin &amp; Zurück</string>
+    <string name="repeat_label">Nach Ankunft</string>
 
-    <!-- Battery -->
+    <!-- Bottom Sheet -->
+    <string name="sheet_expand">Bedienpanel ausklappen</string>
+    <string name="sheet_collapse">Bedienpanel einklappen</string>
+    <string name="sheet_drag_handle">Zum Ein-/Ausklappen ziehen</string>
+    <string name="sheet_controls">Steuerung</string>
+
+    <!-- Akku- & Entwickleroptionen -->
     <string name="battery_title">Akku-Optimierung</string>
     <string name="battery_description">Android kann die Simulation beenden, um Strom zu sparen. Deaktiviere die Akku-Optimierung für einen zuverlässigen Hintergrundbetrieb.</string>
     <string name="battery_status_ignored">Bereits ignoriert</string>
     <string name="battery_status_active">Optimierung aktiv</string>
     <string name="battery_request">Akku-Optimierung ignorieren</string>
+    <string name="developer_options_title">App für simulierte Standorte</string>
+    <string name="developer_options_body">Um einen GPS-Standort zu simulieren, wähle Route Sim unter Entwickleroptionen → App für simulierte Standorte auswählen.</string>
+    <string name="developer_options_hint">Entwickleroptionen → App für simulierte Standorte auswählen → Route Sim</string>
+    <string name="open_settings">Einstellungen öffnen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="map_style_title">Kartenstil</string>
+    <string name="map_style_dark">Dunkel</string>
+    <string name="map_style_liberty">Liberty</string>
 
-    <!-- Developer options hint -->
-    <string name="developer_options_hint">Entwickleroptionen → App für simulierte Standorte auswählen → Mock GPS</string>
-
-    <!-- Permissions / errors -->
+    <!-- Berechtigungen / Fehler -->
     <string name="permission_denied">Standortberechtigung verweigert. Die Simulation kann nicht starten.</string>
     <string name="permission_mock_missing">Wähle diese App zuerst in den Entwickleroptionen als App für simulierte Standorte.</string>
-    <string name="permission_mock_denied">Mock Location wurde abgelehnt. Wähle \"Mock GPS\" in den Entwickleroptionen als App für simulierte Standorte.</string>
+    <string name="permission_mock_denied">Mock Location wurde abgelehnt. Wähle \"Route Sim\" in den Entwickleroptionen als App für simulierte Standorte.</string>
     <string name="notification_permission_denied">Benachrichtigungsberechtigung verweigert. Die dauerhafte Benachrichtigung wird nicht angezeigt.</string>
 
-    <!-- Notification -->
+    <!-- Benachrichtigung -->
     <string name="notification_channel_name">Mock-Standort</string>
     <string name="notification_channel_description">Wird angezeigt, solange ein Mock-Standort oder eine Route aktiv ist.</string>
-    <string name="notification_title_fixed">Mock GPS aktiv</string>
-    <string name="notification_title_route">Mock GPS Route aktiv</string>
+    <string name="notification_title_fixed">Route Sim aktiv</string>
+    <string name="notification_title_route">Route Sim Route aktiv</string>
+    <string name="notification_title_paused">Route Sim pausiert</string>
     <string name="notification_text_fixed">Standort: %1$.5f, %2$.5f</string>
-    <string name="notification_text_route">Tempo: %1$.0f km/h · %2$.0f%% · noch %3$.1f km</string>
+    <string name="notification_text_route">Tempo: %1$.0f km/h · %2$.0f%% · noch %3$.1f km · ~%4$.0f Min.</string>
+    <string name="notification_text_paused">Pausiert · %1$.0f%% abgeschlossen</string>
     <string name="notification_text_arrived">Ziel erreicht</string>
     <string name="action_stop_short">Stopp</string>
+    <string name="action_pause_short">Pause</string>
+    <string name="action_resume_short">Fortsetzen</string>
 </resources>

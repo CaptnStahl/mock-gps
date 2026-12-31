@@ -6,8 +6,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Persists the active route (and simulation settings) so the
- * [MockLocationService] can keep driving the route even when the UI is gone.
+ * Persists the active simulation (plus progress and controls) so the
+ * [MockLocationService] can keep running even when the UI is gone.
  */
 object RouteStorage {
 
@@ -17,7 +17,11 @@ object RouteStorage {
         val startPoint: GpsPoint,
         val endPoint: GpsPoint?,
         val speedKmh: Float,
-        val route: Route?
+        val route: Route?,
+        val mode: AppMode = if (route == null) AppMode.SINGLE else AppMode.ROUTE,
+        val repeatMode: RepeatMode = RepeatMode.NONE,
+        val travelledMeters: Double = 0.0,
+        val paused: Boolean = false
     )
 
     fun save(context: Context, simulation: StoredSimulation) {
@@ -27,6 +31,10 @@ object RouteStorage {
             put("startLatitude", simulation.startPoint.latitude)
             put("startLongitude", simulation.startPoint.longitude)
             put("speedKmh", simulation.speedKmh.toDouble())
+            put("mode", simulation.mode.name)
+            put("repeatMode", simulation.repeatMode.name)
+            put("travelledMeters", simulation.travelledMeters)
+            put("paused", simulation.paused)
 
             simulation.endPoint?.let { end ->
                 put("endLatitude", end.latitude)
@@ -61,7 +69,7 @@ object RouteStorage {
 
             val startLatitude = json.optDouble("startLatitude", Double.NaN)
             val startLongitude = json.optDouble("startLongitude", Double.NaN)
-            if (startLatitude.isNaN() || startLongitude.isNaN()) return null
+            if (startLatitude.isNaN() || startLongitude.isNaN()) return@runCatching null
 
             val startPoint = GpsPoint(startLatitude, startLongitude)
 
@@ -74,6 +82,14 @@ object RouteStorage {
             }
 
             val speedKmh = json.optDouble("speedKmh", 50.0).toFloat()
+            val mode = runCatching {
+                AppMode.valueOf(json.optString("mode", AppMode.SINGLE.name))
+            }.getOrDefault(if (endPoint != null) AppMode.ROUTE else AppMode.SINGLE)
+            val repeatMode = runCatching {
+                RepeatMode.valueOf(json.optString("repeatMode", RepeatMode.NONE.name))
+            }.getOrDefault(RepeatMode.NONE)
+            val travelledMeters = json.optDouble("travelledMeters", 0.0)
+            val paused = json.optBoolean("paused", false)
 
             val routePointsArray = json.optJSONArray("routePoints")
             val route = if (routePointsArray != null && routePointsArray.length() >= 2) {
@@ -98,7 +114,16 @@ object RouteStorage {
                 null
             }
 
-            StoredSimulation(startPoint, endPoint, speedKmh, route)
+            StoredSimulation(
+                startPoint = startPoint,
+                endPoint = endPoint,
+                speedKmh = speedKmh,
+                route = route,
+                mode = mode,
+                repeatMode = repeatMode,
+                travelledMeters = travelledMeters,
+                paused = paused
+            )
         }.getOrNull()
     }
 

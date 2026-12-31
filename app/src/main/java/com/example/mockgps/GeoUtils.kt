@@ -5,6 +5,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Which simulation mode is active. */
+enum class AppMode { SINGLE, ROUTE }
+
+/** What happens when a route reaches its destination. */
+enum class RepeatMode { NONE, LOOP, ROUND_TRIP }
+
+/** Preferred map style (both served for free by OpenFreeMap, no API key). */
+enum class MapStyle(val styleUrl: String) {
+    DARK("https://tiles.openfreemap.org/styles/dark"),
+    LIBERTY("https://tiles.openfreemap.org/styles/liberty")
+}
+
 data class GpsPoint(
     val latitude: Double,
     val longitude: Double
@@ -26,16 +38,16 @@ data class Route(
 ) {
     val isEmpty: Boolean get() = points.size < 2
 
-    fun pointAt(distanceMeters: Double): RoutePoint? {
+    fun pointAt(distance: Double): RoutePoint? {
         if (points.isEmpty()) return null
-        if (distanceMeters <= 0.0) return points.first()
-        if (distanceMeters >= distanceMetersTotal()) return points.last()
+        if (distance <= 0.0) return points.first()
+        if (distance >= this.distanceMeters) return points.last()
 
         var lower = 0
         var upper = points.lastIndex
         while (lower < upper) {
             val mid = (lower + upper) / 2
-            if (points[mid].cumulativeMeters < distanceMeters) {
+            if (points[mid].cumulativeMeters < distance) {
                 lower = mid + 1
             } else {
                 upper = mid
@@ -48,11 +60,11 @@ data class Route(
         val segmentLength = endPoint.cumulativeMeters - startPoint.cumulativeMeters
         if (segmentLength <= 0.0) return endPoint
 
-        val fraction = (distanceMeters - startPoint.cumulativeMeters) / segmentLength
+        val fraction = (distance - startPoint.cumulativeMeters) / segmentLength
         return RoutePoint(
             latitude = startPoint.latitude + (endPoint.latitude - startPoint.latitude) * fraction,
             longitude = startPoint.longitude + (endPoint.longitude - startPoint.longitude) * fraction,
-            cumulativeMeters = distanceMeters
+            cumulativeMeters = distance
         )
     }
 
@@ -72,6 +84,14 @@ data class Route(
     }
 
     fun distanceMetersTotal(): Double = distanceMeters
+
+    /** Returns the same geometry travelled in the opposite direction. */
+    fun reversed(): Route = Route(
+        points = points.asReversed().map {
+            RoutePoint(it.latitude, it.longitude, distanceMeters - it.cumulativeMeters)
+        },
+        distanceMeters = distanceMeters
+    )
 }
 
 object GeoUtils {

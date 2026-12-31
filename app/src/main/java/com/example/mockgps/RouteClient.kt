@@ -29,7 +29,10 @@ object RouteClient {
                     requestMethod = "GET"
                     connectTimeout = TIMEOUT_MS
                     readTimeout = TIMEOUT_MS
-                    setRequestProperty("User-Agent", "MockGPS/1.1 (Android)")
+                    setRequestProperty(
+                        "User-Agent",
+                        "RouteSim-Android-App/1.2 (https://github.com/CaptnStahl/mock-gps)"
+                    )
                     setRequestProperty("Accept", "application/json")
                 }
 
