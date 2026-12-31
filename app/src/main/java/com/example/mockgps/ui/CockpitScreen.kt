@@ -341,6 +341,7 @@ fun CockpitScreen(viewModel: MockGpsViewModel) {
                 } else {
                     activityContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
+                true
             }.getOrDefault(false)
             if (started) break
         }
