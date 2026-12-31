@@ -1,0 +1,5 @@
+<resources>
+    <color name="cockpit_background">#0B1215</color>
+    <color name="cockpit_surface">#111C21</color>
+    <color name="accent_cyan">#22D3EE</color>
+</resources>

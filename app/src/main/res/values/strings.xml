@@ -1,30 +1,84 @@
 <resources>
     <string name="app_name">Mock GPS</string>
 
-    <string name="screen_description">Set a simulated GPS location. Enable this app as the mock location app in Developer Options first.</string>
+    <!-- Status bar / header -->
+    <string name="status_badge_active">Active</string>
+    <string name="status_badge_ready">Ready</string>
+    <string name="status_running_detail">Simulating %1$s</string>
+    <string name="status_idle_detail">No simulation running</string>
+    <string name="header_toggle_options">Toggle coordinates and battery options</string>
+    <string name="language_switch">Switch language</string>
+
+    <!-- Map -->
+    <string name="map_mode_set_a">Set point A</string>
+    <string name="map_mode_set_b">Set point B</string>
+    <string name="map_hint_tap_a">Tap the map to set point A</string>
+    <string name="map_hint_tap_b">Tap the map to set point B</string>
+    <string name="map_point_a_set">A: %1$.5f, %2$.5f</string>
+    <string name="map_point_b_set">B: %1$.5f, %2$.5f</string>
+    <string name="map_point_unset">not set</string>
+    <string name="map_route_distance">Route: %1$.1f km</string>
+    <string name="map_route_loading">Loading road route…</string>
+    <string name="map_route_error">Route could not be loaded. Check your internet connection.</string>
+    <string name="map_route_fallback">Using direct line (no road route available).</string>
+
+    <!-- Points -->
+    <string name="point_a">Point A</string>
+    <string name="point_b">Point B</string>
+    <string name="point_a_description">Start point / fixed location</string>
+    <string name="point_b_description">Destination (optional)</string>
+    <string name="clear_points">Clear points</string>
+
+    <!-- Manual coordinates -->
+    <string name="manual_coordinates">Manual coordinates</string>
     <string name="label_latitude">Latitude</string>
     <string name="label_longitude">Longitude</string>
-    <string name="placeholder_latitude">e.g. 52.5200</string>
-    <string name="placeholder_longitude">e.g. 13.4050</string>
-
-    <string name="action_start">Start</string>
-    <string name="action_stop">Stop</string>
-
-    <string name="status_title">Status</string>
-    <string name="status_idle">Idle. Enter coordinates and press Start.</string>
-    <string name="status_running">Mock location active: %1$.5f, %2$.5f</string>
-    <string name="status_stopped">Mock location stopped.</string>
-    <string name="status_indicator_running">Running (foreground service)</string>
-    <string name="status_indicator_stopped">Not running</string>
-
+    <string name="apply_to_a">Apply to A</string>
+    <string name="apply_to_b">Apply to B</string>
     <string name="error_invalid_latitude">Enter a valid latitude (-90 to 90).</string>
     <string name="error_invalid_longitude">Enter a valid longitude (-180 to 180).</string>
-    <string name="permission_denied">Location/notification permission denied. The mock location service needs these permissions to run.</string>
 
-    <string name="developer_options_hint">Tip: Developer options → Select mock location app → Mock GPS. Then press Start.</string>
+    <!-- Speed -->
+    <string name="speed_label">Speed</string>
+    <string name="speed_value">%1$.0f km/h</string>
+    <string name="speed_range">5–120 km/h</string>
 
+    <!-- Progress -->
+    <string name="progress_label">Progress</string>
+    <string name="progress_value">%1$.0f%%</string>
+    <string name="progress_remaining">%1$.1f km left</string>
+    <string name="progress_distance_total">%1$.1f km total</string>
+    <string name="progress_arrived">Arrived at point B</string>
+
+    <!-- Start / Stop -->
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_start_route">Start route</string>
+    <string name="action_start_fixed">Simulate location</string>
+
+    <!-- Battery -->
+    <string name="battery_title">Battery optimization</string>
+    <string name="battery_description">Android may stop the simulation to save power. Ignore battery optimizations for reliable background operation.</string>
+    <string name="battery_status_ignored">Already ignored</string>
+    <string name="battery_status_active">Optimization active</string>
+    <string name="battery_request">Ignore battery optimizations</string>
+
+    <!-- Developer options hint -->
+    <string name="developer_options_hint">Developer options → Select mock location app → Mock GPS</string>
+
+    <!-- Permissions / errors -->
+    <string name="permission_denied">Location permission denied. The simulation cannot start.</string>
+    <string name="permission_mock_missing">Select this app as mock location app in Developer Options first.</string>
+    <string name="permission_mock_denied">Mock location was rejected. Select \"Mock GPS\" as mock location app in Developer Options.</string>
+    <string name="notification_permission_denied">Notification permission denied. The ongoing notification will not be shown.</string>
+
+    <!-- Notification -->
     <string name="notification_channel_name">Mock location</string>
-    <string name="notification_channel_description">Shows while a mock GPS location is active.</string>
-    <string name="notification_title">Mock GPS active</string>
-    <string name="notification_text">Simulating location: %1$.5f, %2$.5f</string>
+    <string name="notification_channel_description">Shows while a mock GPS location or route is active.</string>
+    <string name="notification_title_fixed">Mock GPS active</string>
+    <string name="notification_title_route">Mock GPS route active</string>
+    <string name="notification_text_fixed">Location: %1$.5f, %2$.5f</string>
+    <string name="notification_text_route">Speed: %1$.0f km/h · %2$.0f%% · %3$.1f km left</string>
+    <string name="notification_text_arrived">Arrived at destination</string>
+    <string name="action_stop_short">Stop</string>
 </resources>
