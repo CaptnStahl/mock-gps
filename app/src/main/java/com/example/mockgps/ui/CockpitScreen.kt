@@ -332,7 +332,7 @@ fun CockpitScreen(viewModel: MockGpsViewModel) {
         val intents = listOf(
             Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
             Settings.ACTION_SETTINGS
-        )
+)
         for (action in intents) {
             val started = runCatching {
                 val intent = Intent(action)
@@ -351,13 +351,14 @@ fun CockpitScreen(viewModel: MockGpsViewModel) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
         val expandedSheetHeight = (maxHeight * EXPANDED_SHEET_FRACTION)
             .coerceAtMost(MAX_EXPANDED_SHEET_DP.dp)
         val sheetHeight by animateDpAsState(
             targetValue = if (sheetExpanded) expandedSheetHeight else COLLAPSED_SHEET_DP.dp,
             label = "sheetHeight"
         )
-        val bottomInsetPx = with(LocalDensity.current) { sheetHeight.toPx().toInt() }
+        val bottomInsetPx = with(density) { sheetHeight.toPx().toInt() }
 
         RouteMap(
             mode = viewModel.mode,
