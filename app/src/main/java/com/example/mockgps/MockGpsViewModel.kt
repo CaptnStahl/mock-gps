@@ -46,7 +46,7 @@ class MockGpsViewModel(application: Application) : AndroidViewModel(application)
 
     // region Points
 
-    fun setMapTarget(target: MapTarget) {
+    fun selectMapTarget(target: MapTarget) {
         mapTarget = target
     }
 

@@ -644,13 +644,13 @@ private fun PointSelector(viewModel: MockGpsViewModel) {
             MapTargetPill(
                 label = L(R.string.map_mode_set_a),
                 selected = viewModel.mapTarget == MapTarget.A,
-                onClick = { viewModel.setMapTarget(MapTarget.A) },
+                onClick = { viewModel.selectMapTarget(MapTarget.A) },
                 modifier = Modifier.weight(1f)
             )
             MapTargetPill(
                 label = L(R.string.map_mode_set_b),
                 selected = viewModel.mapTarget == MapTarget.B,
-                onClick = { viewModel.setMapTarget(MapTarget.B) },
+                onClick = { viewModel.selectMapTarget(MapTarget.B) },
                 modifier = Modifier.weight(1f)
             )
         }
