@@ -177,28 +177,29 @@ class MockLocationService : Service() {
                     val canLoop = current.repeatMode == RepeatMode.LOOP && baseRoute != null
 
                     if (canReverse) {
-                        activeRoute = baseRoute.reversed()
+                        val reversedRoute = baseRoute.reversed()
+                        activeRoute = reversedRoute
                         returnLeg = true
                         travelledMeters = 0.0
-                        val beginning = activeRoute.pointAt(0.0)
+                        val beginning = reversedRoute.pointAt(0.0)
                         if (beginning != null) {
                             publishLocation(
                                 latitude = beginning.latitude,
                                 longitude = beginning.longitude,
-                                bearing = activeRoute.bearingAt(0.0),
-                                speedMps = currentSpeedMps.toFloat()
+                                bearing = reversedRoute.bearingAt(0.0),
+                                speedMps = currentSpeedMps.toDouble()
                             )
                         }
                         persistProgress(0.0)
                         broadcastProgress(
                             progressPercent = 0f,
                             arrived = false,
-                            remainingMeters = activeRoute.distanceMeters
+                            remainingMeters = reversedRoute.distanceMeters
                         )
                         updateNotification(
                             progressPercent = 0f,
                             arrived = false,
-                            remainingMeters = activeRoute.distanceMeters
+                            remainingMeters = reversedRoute.distanceMeters
                         )
                         continue
                     }
@@ -207,25 +208,25 @@ class MockLocationService : Service() {
                         activeRoute = baseRoute
                         returnLeg = false
                         travelledMeters = 0.0
-                        val beginning = activeRoute.pointAt(0.0)
+                        val beginning = baseRoute.pointAt(0.0)
                         if (beginning != null) {
                             publishLocation(
                                 latitude = beginning.latitude,
                                 longitude = beginning.longitude,
-                                bearing = activeRoute.bearingAt(0.0),
-                                speedMps = currentSpeedMps.toFloat()
+                                bearing = baseRoute.bearingAt(0.0),
+                                speedMps = currentSpeedMps.toDouble()
                             )
                         }
                         persistProgress(0.0)
                         broadcastProgress(
                             progressPercent = 0f,
                             arrived = false,
-                            remainingMeters = activeRoute.distanceMeters
+                            remainingMeters = baseRoute.distanceMeters
                         )
                         updateNotification(
                             progressPercent = 0f,
                             arrived = false,
-                            remainingMeters = activeRoute.distanceMeters
+                            remainingMeters = baseRoute.distanceMeters
                         )
                         continue
                     }
@@ -251,7 +252,7 @@ class MockLocationService : Service() {
                         latitude = point.latitude,
                         longitude = point.longitude,
                         bearing = route.bearingAt(travelledMeters),
-                        speedMps = currentSpeedMps.toFloat()
+                        speedMps = currentSpeedMps.toDouble()
                     )
                 }
 
