@@ -18,6 +18,7 @@ import com.example.mockgps.Route
 import com.example.mockgps.ui.theme.AccentCyan
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -27,6 +28,8 @@ import java.io.File
 
 private const val DEFAULT_ZOOM = 13.0
 private const val ROUTE_STROKE_WIDTH = 14f
+private const val USER_AGENT = "MockGPS-Android-App/1.0 (https://github.com/CaptnStahl/mock-gps)"
+private const val CARTO_DARK_TILE_URL = "https://basemaps.cartocdn.com/dark_all/"
 
 /**
  * Full screen OpenStreetMap view (osmdroid).
@@ -46,9 +49,22 @@ fun OsmMap(
     val currentOnMapTap by rememberUpdatedState(onMapTap)
 
     val mapView = remember(context) {
+        // Configuration (including the user agent) MUST be applied before MapView creation,
+        // otherwise tile downloads use osmdroid's default user agent and get blocked (403).
         configureOsmdroid(context)
 
         MapView(context).apply {
+            setTileSource(
+                XYTileSource(
+                    "CartoDark",
+                    0,
+                    19,
+                    256,
+                    ".png",
+                    arrayOf(CARTO_DARK_TILE_URL),
+                    "© OpenStreetMap contributors © CARTO"
+                )
+            )
             setMultiTouchControls(true)
             controller.setZoom(DEFAULT_ZOOM)
             pointA?.let { start ->
@@ -131,20 +147,18 @@ fun OsmMap(
 }
 
 private fun configureOsmdroid(context: Context) {
-    val configuration = Configuration.getInstance()
-
-    configuration.load(
+    Configuration.getInstance().load(
         context,
         context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE)
     )
 
-    // Unique user agent so OSM tile servers reliably serve our requests.
-    configuration.userAgentValue = "${context.packageName} (MockGPS Android app)"
+    // Unique, meaningful user agent required by tile servers' usage policies.
+    Configuration.getInstance().userAgentValue = USER_AGENT
 
     // Keep cache inside app-private storage (no external storage permissions needed).
     val basePath = File(context.filesDir, "osmdroid")
-    configuration.osmdroidBasePath = basePath
-    configuration.osmdroidTileCache = File(basePath, "tiles")
+    Configuration.getInstance().osmdroidBasePath = basePath
+    Configuration.getInstance().osmdroidTileCache = File(basePath, "tiles")
 }
 
 private fun syncMarker(mapView: MapView, marker: Marker, point: GpsPoint?) {
