@@ -28,8 +28,10 @@ import java.io.File
 
 private const val DEFAULT_ZOOM = 13.0
 private const val ROUTE_STROKE_WIDTH = 14f
+private const val TILE_DOWNLOAD_THREADS = 2
+private const val TILE_CACHE_MAX_BYTES = 50L * 1024 * 1024
 private const val USER_AGENT = "MockGPS-Android-App/1.0 (https://github.com/CaptnStahl/mock-gps)"
-private const val CARTO_DARK_TILE_URL = "https://basemaps.cartocdn.com/dark_all/"
+private const val HOT_TILE_COPYRIGHT = "© OpenStreetMap contributors, HOT / OSM France"
 
 /**
  * Full screen OpenStreetMap view (osmdroid).
@@ -56,13 +58,17 @@ fun OsmMap(
         MapView(context).apply {
             setTileSource(
                 XYTileSource(
-                    "CartoDark",
+                    "OSMHumanitarian",
                     0,
                     19,
                     256,
                     ".png",
-                    arrayOf(CARTO_DARK_TILE_URL),
-                    "© OpenStreetMap contributors © CARTO"
+                    arrayOf(
+                        "https://a.tile.openstreetmap.fr/hot/",
+                        "https://b.tile.openstreetmap.fr/hot/",
+                        "https://c.tile.openstreetmap.fr/hot/"
+                    ),
+                    HOT_TILE_COPYRIGHT
                 )
             )
             setMultiTouchControls(true)
@@ -154,6 +160,10 @@ private fun configureOsmdroid(context: Context) {
 
     // Unique, meaningful user agent required by tile servers' usage policies.
     Configuration.getInstance().userAgentValue = USER_AGENT
+
+    // Conservative tile downloading to stay well within the free tile server's usage policy.
+    Configuration.getInstance().tileDownloadThreads = TILE_DOWNLOAD_THREADS.toShort()
+    Configuration.getInstance().tileFileSystemCacheMaxBytes = TILE_CACHE_MAX_BYTES
 
     // Keep cache inside app-private storage (no external storage permissions needed).
     val basePath = File(context.filesDir, "osmdroid")
