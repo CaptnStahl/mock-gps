@@ -332,7 +332,7 @@ private class MapController(private val context: Context) {
             readyMap.moveCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder()
-                        .target(initial.latLng())
+            .target(initial.latLng())
                         .zoom(DEFAULT_ZOOM)
                         .build()
                 )
@@ -371,6 +371,7 @@ private class MapController(private val context: Context) {
             pendingPointA?.let { add(it.latLng()) }
             pendingPointB?.let { add(it.latLng()) }
         }
+
         if (coordinates.isEmpty()) return
         if (coordinates.size == 1) {
             readyMap.animateCamera(CameraUpdateFactory.newLatLngZoom(coordinates.first(), DEFAULT_ZOOM), 450)
