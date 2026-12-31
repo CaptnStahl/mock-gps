@@ -112,35 +112,38 @@ fun RouteMap(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        AndroidView(
-            key = retryKey,
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                try {
-                    MapLibre.getInstance(ctx.applicationContext)
-                    val mapView = MapView(ctx)
-                    mapView.onCreate(null)
-                    controller.attach(mapView)
-                    mapView
-                } catch (error: Throwable) {
-                    onError?.invoke(error.message ?: "MapLibre could not be initialized")
-                    android.view.View(ctx)
+        androidx.compose.runtime.key(retryKey) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    try {
+                        MapLibre.getInstance(ctx.applicationContext)
+                        val mapView = MapView(ctx)
+                        mapView.onCreate(null)
+                        controller.attach(mapView)
+                        mapView
+                    } catch (error: Throwable) {
+                        val msg = error.message ?: "MapLibre could not be initialized"
+                        loadError = msg
+                        ready = false
+                        android.view.View(ctx)
+                    }
+                },
+                update = { _ ->
+                    controller.sync(
+                        mode = mode,
+                        style = mapStyle,
+                        singlePoint = singlePoint,
+                        pointA = pointA,
+                        pointB = pointB,
+                        route = route,
+                        cameraFocus = cameraFocus,
+                        fitRouteEvent = fitRouteEvent,
+                        bottomPaddingPx = bottomInsetPx
+                    )
                 }
-            },
-            update = { _ ->
-                controller.sync(
-                    mode = mode,
-                    style = mapStyle,
-                    singlePoint = singlePoint,
-                    pointA = pointA,
-                    pointB = pointB,
-                    route = route,
-                    cameraFocus = cameraFocus,
-                    fitRouteEvent = fitRouteEvent,
-                    bottomPaddingPx = bottomInsetPx
-                )
-            }
-        )
+            )
+        }
 
         DisposableEffect(lifecycleOwner, retryKey) {
             val observer = LifecycleEventObserver { _, event ->
